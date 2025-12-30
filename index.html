@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ポジショニング（寝台移乗） 音声ガイド</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif; margin: 18px; line-height: 1.6; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { margin: 0 0 14px; color: #555; font-size: 14px; }
+  .panel { border: 1px solid #ddd; border-radius: 12px; padding: 14px; background: #fff; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #ccc; font-size: 16px; }
+  button { padding: 10px 12px; border-radius: 10px; border: 1px solid #ccc; background: #f7f7f7; font-size: 15px; }
+  button:active { transform: translateY(1px); }
+  .label { color:#666; font-size: 13px; margin-top: 10px; }
+  .jp { font-size: 18px; font-weight: 700; margin: 6px 0 10px; }
+  .en { font-size: 16px; margin: 6px 0 12px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; margin: 10px 0 8px; }
+  .status { color:#666; font-size: 14px; margin-top: 6px; }
+  audio { width: 100%; margin-top: 8px; }
+  .pill { display:inline-block; padding:6px 10px; border:1px solid #ddd; border-radius:999px; background:#fafafa; font-size:13px; color:#444; }
+</style>
+</head>
+<body>
+  <h1>ポジショニング（寝台移乗） 音声ガイド</h1>
+  <div class="sub">
+    ※必ず GitHub Pages（https://○○.github.io/...）のURLで開いてください。<br/>
+    iPhoneでは自動再生できないため、下の再生ボタンを押してください。
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <span class="pill">ステップ選択</span>
+    </div>
+    <div class="row">
+      <select id="stepSelect" aria-label="ステップ選択"></select>
+    </div>
+
+    <div class="row">
+      <button id="prevBtn">← 前</button>
+      <button id="nextBtn">次 →</button>
+    </div>
+
+    <div class="label">日本語（内容）</div>
+    <div id="jpText" class="jp"></div>
+
+    <div class="label">English（Script）</div>
+    <div id="enText" class="en"></div>
+
+    <div class="controls">
+      <button id="playBtn">▶ 再生 / Play</button>
+      <button id="pauseBtn">⏸ 一時停止 / Pause</button>
+      <button id="replayBtn">↻ もう一度 / Replay</button>
+    </div>
+
+    <div id="status" class="status">待機中 / Ready</div>
+
+    <audio id="player" controls preload="metadata"></audio>
+
+    <div class="sub" style="margin-top:10px;">
+      再生されない場合は、下のコントロール（▶）からも再生できます。
+    </div>
+  </div>
+
+<script>
+const STEPS = [{"num": 1, "jp": "分からないことがあれば、いつでも言ってくださいね。", "en": "Please let me know if anything is unclear.", "audio": "audio/01.caf"}, {"num": 2, "jp": "生年月日を教えていただけますか？", "en": "Could you tell me your date of birth?", "audio": "audio/02.caf"}, {"num": 3, "jp": "胸に、ペースメーカーやICD、CRTなどの心臓の機械は入っていますか？", "en": "Do you have any heart devices in your chest, like a pacemaker, ICD, or CRT?", "audio": "audio/03.caf"}, {"num": 4, "jp": "ベッドに座って、靴を脱いでください。", "en": "Please sit on the bed and take off your shoes.", "audio": "audio/04.caf"}, {"num": 5, "jp": "ベッドの上で仰向けに寝てください。", "en": "Please lie on your back on the bed.", "audio": "audio/05.caf"}, {"num": 6, "jp": "頭はここ、足はそちらです。", "en": "Your head goes here, and your feet go there.", "audio": "audio/06.caf"}, {"num": 7, "jp": "ゆっくり立って、ベッドに座ってください。", "en": "Please stand up slowly and sit on the bed.", "audio": "audio/07.caf"}, {"num": 8, "jp": "背中の下にスライドボードを入れますね。", "en": "I'll put a slide board behind your back.", "audio": "audio/08.caf"}, {"num": 9, "jp": "今からベッドの上へ移りますね。", "en": "Let me slide you onto the bed now.", "audio": "audio/09.caf"}, {"num": 10, "jp": "少し上にずれてください。", "en": "Please slide up a little.", "audio": "audio/10.caf"}, {"num": 11, "jp": "少し下にずれてください。", "en": "Please slide down a little.", "audio": "audio/11.caf"}, {"num": 12, "jp": "少し上に動かしますね。", "en": "I'll slide you up a little.", "audio": "audio/12.caf"}, {"num": 13, "jp": "少し下に動かしますね。", "en": "I'll slide you down a little.", "audio": "audio/13.caf"}, {"num": 14, "jp": "首は苦しくないですか？", "en": "Is your neck comfortable?", "audio": "audio/14.caf"}, {"num": 15, "jp": "高すぎたり低すぎたりしませんか？", "en": "Is it not too high or low?", "audio": "audio/15.caf"}, {"num": 16, "jp": "これから寝台が動きますので、動かないでください。", "en": "The bed will move now, so please stay still.", "audio": "audio/16.caf"}];
+
+const sel = document.getElementById('stepSelect');
+const jpEl = document.getElementById('jpText');
+const enEl = document.getElementById('enText');
+const player = document.getElementById('player');
+const statusEl = document.getElementById('status');
+
+const playBtn = document.getElementById('playBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const replayBtn = document.getElementById('replayBtn');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+function setStatus(jp, en) {
+  statusEl.textContent = jp + " / " + en;
+}
+
+function renderStep(i) {
+  const s = STEPS[i];
+  jpEl.textContent = s.jp;
+  enEl.textContent = s.en;
+
+  // stop current audio, reset, load new
+  player.pause();
+  player.currentTime = 0;
+  player.src = s.audio;
+  player.load();
+
+  setStatus("待機中", "Ready");
+  sel.value = String(i);
+}
+
+function clamp(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function currentIndex() {
+  return parseInt(sel.value, 10);
+}
+
+function tryPlay() {
+  player.play().then(() => {
+    setStatus("再生中", "Playing");
+  }).catch(() => {
+    // iOS may block if not initiated by user; user pressed button so usually OK
+    setStatus("タップして再生してください", "Tap to play");
+  });
+}
+
+// populate select
+STEPS.forEach((s, idx) => {
+  const opt = document.createElement('option');
+  opt.value = String(idx);
+  opt.textContent = String(s.num).padStart(2,'0') + ". " + s.jp;
+  sel.appendChild(opt);
+});
+
+sel.addEventListener('change', () => {
+  renderStep(currentIndex());
+});
+
+playBtn.addEventListener('click', () => tryPlay());
+pauseBtn.addEventListener('click', () => {
+  player.pause();
+  setStatus("一時停止", "Paused");
+});
+replayBtn.addEventListener('click', () => {
+  player.currentTime = 0;
+  tryPlay();
+});
+
+prevBtn.addEventListener('click', () => {
+  const i = clamp(currentIndex() - 1, 0, STEPS.length - 1);
+  renderStep(i);
+});
+nextBtn.addEventListener('click', () => {
+  const i = clamp(currentIndex() + 1, 0, STEPS.length - 1);
+  renderStep(i);
+});
+
+player.addEventListener('play', () => setStatus("再生中", "Playing"));
+player.addEventListener('pause', () => {
+  // if ended, 'pause' also fires; handle in ended
+  if (!player.ended) setStatus("一時停止", "Paused");
+});
+player.addEventListener('ended', () => setStatus("完了", "Done"));
+
+// initial
+renderStep(0);
+</script>
+</body>
+</html>
